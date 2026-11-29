@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>С Днём Матери — Четыре мгновения нежности</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cormorant Garamond & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FAF6F0',
+                        peach: '#F3E5DC',
+                        dusty: '#C86D77',
+                        sage: '#6A836B',
+                        gold: '#C99E57',
+                        cocoa: '#2C2224',
+                        twilight: '#17131A',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+            --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --mx: 50%;
+            --my: 50%;
+            --dawn: 0; /* 0 = сумрак, 1 = полный рассвет */
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100dvh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #17131A;
+            color: #2C2224;
+            user-select: none;
+            transition: background-color 1.4s var(--ease-cinematic);
+        }
+
+        /* Тонкая зернистость хлопковой бумаги / киноплёнки */
+        .film-grain {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            pointer-events: none;
+            opacity: 0.32;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.14'/%3E%3C/svg%3E");
+        }
+
+        /* Тёплый рассветный фон (проявляется по мере зажигания 5 огоньков) */
+        .dawn-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: -3;
+            background:
+                radial-gradient(circle at var(--mx) var(--my), rgba(255, 245, 224, 0.92) 0%, rgba(243, 229, 220, 0.5) 38%, transparent 72%),
+                radial-gradient(circle at 22% 18%, rgba(243, 229, 220, 0.9) 0%, transparent 52%),
+                radial-gradient(circle at 80% 82%, rgba(201, 158, 87, 0.2) 0%, transparent 56%),
+                linear-gradient(155deg, #FAF6F0 0%, #F6ECE4 50%, #F3E5DC 100%);
+            opacity: var(--dawn);
+            transition: opacity 1.1s var(--ease-cinematic);
+        }
+
+        /* Предрассветный сумеречный слой (#17131A) */
+        .twilight-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: -4;
+            background:
+                radial-gradient(circle at 50% 45%, #271E2C 0%, #17131A 68%, #100D12 100%);
+        }
+
+        /* Живой общий Canvas (частицы света, лепестки, физика курсора) */
+        #ambient-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Полноэкранные сцены (ровно 100dvh, без скролла) */
+        .scene {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: scale(1.035);
+            filter: blur(8px);
+            transition:
+                opacity 0.9s var(--ease-cinematic),
+                transform 1.05s var(--ease-cinematic),
+                filter 0.9s var(--ease-cinematic),
+                visibility 0.9s;
+            z-index: 10;
+        }
+
+        .scene.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transform: scale(1);
+            filter: blur(0);
+            z-index: 20;
+        }
+
+        .scene.passed {
+            transform: scale(0.965);
+            filter: blur(8px);
+            opacity: 0;
+        }
+
+        /* Навигация: 4 точки-звезды сверху */
+        .star-dot {
+            transition: all 0.5s var(--ease-spring);
+        }
+        .star-dot.active {
+            transform: scale(1.35);
+            filter: drop-shadow(0 0 8px rgba(201, 158, 87, 0.85));
+        }
+
+        /* ===================================================================== */
+        /* СТРАНИЦА I: ОГОНЬКИ-ЗВЁЗДЫ СОЗВЕЗДИЯ                                 */
+        /* ===================================================================== */
+        @keyframes starPulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.16); }
+        }
+
+        .constellation-star {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 25;
+            transition: opacity 0.8s ease, transform 0.6s var(--ease-spring);
+            animation: starPulse 3.4s ease-in-out infinite;
+        }
+
+        .constellation-star .core {
+            width: 15px;
+            height: 15px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, #FFF8E7 0%, #E7C27D 60%, #C99E57 100%);
+            box-shadow: 0 0 18px 6px rgba(201, 158, 87, 0.65), 0 0 38px 12px rgba(243, 229, 220, 0.25);
+            transition: all 0.6s var(--ease-spring);
+        }
+
+        .constellation-star.lit {
+            animation: none;
+        }
+        .constellation-star.lit .core {
+            width: 21px;
+            height: 21px;
+            background: radial-gradient(circle, #FFFFFF 0%, #FFE4A3 55%, #C99E57 100%);
+            box-shadow: 0 0 28px 12px rgba(255, 226, 153, 0.9), 0 0 60px 24px rgba(201, 158, 87, 0.45);
+        }
+
+        /* Гарантируем приоритет клика для кнопки перехода на первой странице */
+        #scene1-cta-wrap {
+            position: relative;
+            z-index: 45;
+        }
+        #scene1-cta-wrap.ready {
+            opacity: 1 !important;
+            transform: translateY(0) !important;
+            pointer-events: auto !important;
+        }
+        #scene1-cta-wrap.ready button {
+            pointer-events: auto !important;
+            cursor: pointer !important;
+        }
+
+        /* Солнечные лучи рассвета на Странице I */
+        .sunbeams {
+            position: absolute;
+            top: -15%;
+            left: 50%;
+            width: 140vw;
+            height: 120vh;
+            transform: translateX(-50%);
+            background: conic-gradient(
+                from 155deg at 50% 0%,
+                transparent 0deg,
+                rgba(255, 241, 212, 0.34) 12deg,
+                transparent 24deg,
+                rgba(243, 229, 220, 0.28) 38deg,
+                transparent 52deg
+            );
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 1.5s var(--ease-cinematic);
+        }
+
+        /* ===================================================================== */
+        /* СТРАНИЦА II: ВИНТАЖНЫЕ ПОЛАРОИДЫ НА СОЛНЕЧНОМ СТОЛЕ                   */
+        /* ===================================================================== */
+        .leaf-shadow-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at 18% 12%, rgba(255, 250, 240, 0.85) 0%, transparent 48%),
+                radial-gradient(ellipse at 85% 88%, rgba(106, 131, 107, 0.12) 0%, transparent 55%);
+        }
+
+        .polaroid-card {
+            position: relative;
+            background: #FFFDF9;
+            border: 1px solid rgba(201, 158, 87, 0.38);
+            box-shadow:
+                0 18px 38px -12px rgba(44, 34, 36, 0.16),
+                0 4px 12px -2px rgba(201, 158, 87, 0.12);
+            transition:
+                transform 0.55s var(--ease-cinematic),
+                box-shadow 0.55s var(--ease-cinematic);
+            cursor: pointer;
+            transform-style: preserve-3d;
+        }
+
+        .polaroid-card:hover {
+            box-shadow:
+                0 28px 54px -12px rgba(44, 34, 36, 0.24),
+                0 0 0 1px rgba(201, 158, 87, 0.55);
+            z-index: 15;
+        }
+
+        /* Модальный 3D-просмотр полароида по центру */
+        .polaroid-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 45;
+            background: rgba(23, 19, 26, 0.42);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.45s var(--ease-cinematic), visibility 0.45s;
+        }
+
+        .polaroid-modal-backdrop.open {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .polaroid-flip-stage {
+            perspective: 1400px;
+            width: 100%;
+            max-width: 360px;
+            height: 430px;
+            cursor: pointer;
+        }
+
+        @media (min-width: 640px) {
+            .polaroid-flip-stage {
+                max-width: 370px;
+                height: 470px;
+            }
+        }
+
+        .polaroid-flip-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.85s var(--ease-cinematic);
+        }
+
+        .polaroid-flip-stage.flipped .polaroid-flip-inner {
+            transform: rotateY(180deg);
+        }
+
+        .polaroid-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 1rem;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(201, 158, 87, 0.55);
+            box-shadow: 0 30px 70px -15px rgba(23, 19, 26, 0.42);
+        }
+
+        .polaroid-back {
+            transform: rotateY(180deg);
+            background: linear-gradient(165deg, #FFFDF9 0%, #F7ECE4 100%);
+        }
+
+        /* ===================================================================== */
+        /* СТРАНИЦА III: АНИМАЦИЯ ЦВЕТОВ В ВАЗЕ И ШЁЛКОВОГО БАНТА                */
+        /* ===================================================================== */
+        @keyframes flowerBloomIn {
+            0% {
+                opacity: 0;
+                transform: scale(0.18) translateY(34px);
+            }
+            68% {
+                opacity: 1;
+                transform: scale(1.06) translateY(-2px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        @keyframes breezeSway {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(var(--sway-deg, 2.4deg)); }
+        }
+
+        .vase-flower-enter {
+            transform-origin: 200px 350px;
+            animation: flowerBloomIn 0.85s var(--ease-spring) forwards;
+        }
+
+        .vase-flower-sway {
+            transform-origin: 200px 350px;
+            animation: breezeSway var(--sway-time, 5s) ease-in-out infinite;
+            animation-delay: var(--sway-delay, 0s);
+        }
+
+        .silk-bow-group {
+            opacity: 0;
+            transform: scale(0.7);
+            transform-origin: 200px 262px;
+            transition: opacity 0.85s var(--ease-cinematic), transform 0.85s var(--ease-spring);
+        }
+        .silk-bow-group.tied {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* ===================================================================== */
+        /* СТРАНИЦА IV: ПРОЯВЛЕНИЕ СТРОК ПИСЬМА И ЯНТАРНОЕ ОБЪЯТИЕ               */
+        /* ===================================================================== */
+        .ink-reveal {
+            opacity: 0;
+            filter: blur(5px);
+            transform: translateY(10px);
+            transition:
+                opacity 1.05s var(--ease-cinematic),
+                filter 1.05s var(--ease-cinematic),
+                transform 1.05s var(--ease-cinematic);
+        }
+        .scene.active .ink-reveal.visible {
+            opacity: 1;
+            filter: blur(0);
+            transform: translateY(0);
+        }
+
+        #embrace-amber-wash {
+            position: fixed;
+            inset: 0;
+            z-index: 38;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 62%, rgba(255, 223, 168, 0.92) 0%, rgba(243, 210, 186, 0.65) 48%, rgba(201, 158, 87, 0.32) 100%);
+            opacity: 0;
+            transition: opacity 0.25s ease-out;
+        }
+
+        /* Адаптация под компактные экраны смартфонов по высоте */
+        @media (max-height: 700px) {
+            .compact-polaroid-img { height: 84px !important; }
+            .compact-vase-box { height: 165px !important; max-width: 215px !important; }
+            .compact-final-vase { height: 145px !important; width: 150px !important; }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased">
+
+    <!-- Текстура киноплёнки / хлопковой бумаги -->
+    <div class="film-grain"></div>
+
+    <!-- Предрассветный сумрак (#17131A) и тёплый рассвет (#FAF6F0 -> #F3E5DC) -->
+    <div class="twilight-backdrop"></div>
+    <div id="dawn-backdrop" class="dawn-backdrop"></div>
+
+    <!-- Общий живой Canvas-фон (частицы света, лепестки, физика курсора) -->
+    <canvas id="ambient-canvas"></canvas>
+
+    <!-- Янтарно-золотой свет полного объятия (Страница IV) -->
+    <div id="embrace-amber-wash"></div>
+
+    <!-- ===================================================================== -->
+    <!-- НАВИГАЦИЯ СВЕРХУ: 4 ТОЧКИ-ЗВЕЗДЫ                                      -->
+    <!-- ===================================================================== -->
+    <nav id="top-star-nav" aria-label="Навигация по страницам"
+         class="fixed top-3.5 sm:top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 sm:gap-6 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-white/15 backdrop-blur-md border border-gold/35 shadow-sm transition-colors duration-700">
+        <button onclick="goToScene(0)" data-star-nav="0" title="I. Зажги утро" class="star-dot active p-1 text-gold focus:outline-none">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z"/>
+            </svg>
+        </button>
+        <button onclick="goToScene(1)" data-star-nav="1" title="II. Тепло" class="star-dot p-1 text-gold/45 hover:text-gold focus:outline-none">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z"/>
+            </svg>
+        </button>
+        <button onclick="goToScene(2)" data-star-nav="2" title="III. Сад" class="star-dot p-1 text-gold/45 hover:text-gold focus:outline-none">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z"/>
+            </svg>
+        </button>
+        <button onclick="goToScene(3)" data-star-nav="3" title="IV. Письмо" class="star-dot p-1 text-gold/45 hover:text-gold focus:outline-none">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z"/>
+            </svg>
+        </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- СТРАНИЦА I — «ЗАЖГИ УТРО» (ИНТЕРАКТИВНЫЙ РАССВЕТ)                    -->
+    <!-- ===================================================================== -->
+    <section id="scene-0" class="scene active px-4 sm:px-6">
+        <!-- Солнечные лучи, проявляющиеся при полном рассвете -->
+        <div id="morning-sunbeams" class="sunbeams"></div>
+
+        <!-- SVG-нити созвездия, соединяющие 5 огоньков -->
+        <svg id="constellation-svg" viewBox="0 0 100 100" preserveAspectRatio="none"
+             class="absolute inset-0 w-full h-full pointer-events-none z-10">
+            <g id="constellation-lines" stroke="rgba(201, 158, 87, 0.32)" stroke-width="0.22" stroke-dasharray="0.6 0.6" fill="none"></g>
+        </svg>
+
+        <!-- Контейнер для 5 интерактивных огоньков-звёзд -->
+        <div id="constellation-stars-layer" class="absolute inset-0 z-20"></div>
+
+        <!-- Центральная типографика, проявляющаяся при рассвете -->
+        <div class="relative z-30 text-center max-w-2xl mx-auto pointer-events-none px-2">
+            <p id="scene1-eyebrow"
+               class="text-[10px] sm:text-xs uppercase tracking-[0.3em] sm:tracking-[0.34em] text-gold font-medium mb-3 sm:mb-4 opacity-60 transition-all duration-1000">
+                Предрассветная тишина
+            </p>
+
+            <h1 id="scene1-title"
+                class="font-serif text-[2.65rem] sm:text-7xl md:text-8xl font-normal tracking-tight leading-[1.04] mb-4 sm:mb-5 text-cream/25 transition-all duration-1000">
+                С Днём матери
+            </h1>
+
+            <p id="scene1-subtitle"
+               class="font-serif italic text-lg sm:text-2xl md:text-3xl font-normal leading-relaxed max-w-md sm:max-w-lg mx-auto mb-7 sm:mb-9 text-cream/20 transition-all duration-1000">
+                «Свет, с которого начинается каждый день, и тепло, которое остаётся в сердце навсегда»
+            </p>
+
+            <!-- Золотая кнопка-печать (появляется после зажигания всех 5 огоньков) -->
+            <div id="scene1-cta-wrap"
+                 class="opacity-0 translate-y-4 pointer-events-none transition-all duration-1000 flex justify-center">
+                <button id="scene1-next-btn" type="button" onclick="goToScene(1)"
+                    class="group inline-flex items-center gap-3 px-8 sm:px-9 py-3.5 sm:py-4 rounded-full bg-cocoa text-cream font-serif text-xl sm:text-2xl tracking-wide shadow-[0_18px_42px_-10px_rgba(44,34,36,0.45)] hover:bg-dusty hover:scale-[1.03] active:scale-95 transition-all duration-500 border border-gold/60">
+                    <span class="w-2 h-2 rounded-full bg-gold group-hover:scale-150 transition-transform duration-500"></span>
+                    <span>Дальше</span>
+                    <span class="text-gold group-hover:translate-x-1.5 transition-transform duration-300">→</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Подсказка внизу о количестве зажжённых огоньков -->
+        <div id="dawn-hint-bar"
+             class="absolute bottom-6 sm:bottom-9 left-1/2 -translate-x-1/2 z-30 text-center w-full px-4 transition-opacity duration-700">
+            <span id="dawn-hint-text"
+                  class="inline-block px-4 sm:px-5 py-2 rounded-full bg-white/10 backdrop-blur-md border border-gold/30 text-[11px] sm:text-sm tracking-wide text-peach">
+                Коснитесь огоньков, чтобы разбудить утро • 0 / 5
+            </span>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- СТРАНИЦА II — «ТЕПЛО» (КИНЕМАТОГРАФИЧНЫЙ СТОЛ С ПОЛАРОИДАМИ)          -->
+    <!-- ===================================================================== -->
+    <section id="scene-1" class="scene px-3 sm:px-8 pt-14 sm:pt-16 pb-4 sm:pb-6">
+        <div class="leaf-shadow-overlay"></div>
+
+        <div class="relative z-10 w-full max-w-6xl mx-auto h-full max-h-[840px] flex flex-col justify-between items-center">
+            <!-- Заголовок сцены -->
+            <div class="text-center shrink-0 px-2">
+                <span class="text-[10px] sm:text-xs uppercase tracking-[0.28em] text-gold font-medium block mb-0.5">
+                    Страница II · Тёплые мгновения
+                </span>
+                <h2 class="font-serif text-2xl sm:text-5xl text-cocoa font-normal leading-tight">
+                    Воспоминания на солнечном столе
+                </h2>
+                <p id="polaroid-progress-hint" class="text-[11px] sm:text-sm text-cocoa/65 mt-0.5 font-light">
+                    Коснитесь снимка, чтобы прочесть историю • Просмотрено: 0 / 3
+                </p>
+            </div>
+
+            <!-- Композиция из 3 крупных винтажных полароидов под лёгкими углами -->
+            <div id="polaroid-table"
+                 class="w-full flex-1 flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-6 lg:gap-10 my-auto py-1 overflow-visible">
+                <!-- Карточки рендерятся через JS -->
+            </div>
+
+            <!-- Кнопка перехода в сад -->
+            <div class="shrink-0 h-12 sm:h-14 flex items-center justify-center">
+                <button id="to-garden-cta" onclick="goToScene(2)"
+                    class="group inline-flex items-center gap-2.5 px-6 sm:px-7 py-2.5 sm:py-3.5 rounded-full font-serif text-base sm:text-xl transition-all duration-700 border
+                    bg-white/60 text-cocoa/60 border-gold/30 shadow-sm hover:bg-white hover:text-cocoa active:scale-95">
+                    <span>Перейти в сад</span>
+                    <span class="text-gold group-hover:translate-x-1.5 transition-transform duration-300">→</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Модальный 3D-просмотр выбранного полароида -->
+        <div id="polaroid-modal" class="polaroid-modal-backdrop" onclick="closePolaroidModal(event)">
+            <div id="polaroid-flip-stage" class="polaroid-flip-stage" onclick="flipActivePolaroid(event)">
+                <div id="polaroid-flip-inner" class="polaroid-flip-inner">
+                    <!-- Лицевая сторона -->
+                    <div id="modal-polaroid-front" class="polaroid-face p-4 sm:p-6 flex flex-col justify-between"></div>
+                    <!-- Обратная сторона с поэтичным воспоминанием -->
+                    <div id="modal-polaroid-back" class="polaroid-face polaroid-back p-5 sm:p-8 flex flex-col justify-between text-center"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- СТРАНИЦА III — «САД» (11 ЦВЕТОВ И СТРОГО НЕЧЁТНОЕ КОЛИЧЕСТВО)         -->
+    <!-- ===================================================================== -->
+    <section id="scene-2" class="scene px-3 sm:px-8 pt-13 sm:pt-16 pb-3 sm:pb-5">
+        <div class="w-full max-w-6xl mx-auto h-full max-h-[850px] flex flex-col justify-between">
+            <!-- Заголовок и живой счётчик -->
+            <div class="text-center shrink-0">
+                <span class="text-[9px] sm:text-xs uppercase tracking-[0.26em] text-gold font-medium block">
+                    Страница III · Утренний сад
+                </span>
+                <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
+                    <h2 class="font-serif text-xl sm:text-4xl text-cocoa font-normal">
+                        Собери букет для мамы
+                    </h2>
+                    <span id="bouquet-live-counter"
+                          class="px-3 py-0.5 rounded-full bg-white/75 border border-gold/40 font-serif italic text-sm sm:text-lg text-cocoa">
+                        В букете: 0 цветов
+                    </span>
+                </div>
+            </div>
+
+            <!-- Центральная композиция: Хрустальная ваза слева/сверху + Палитра из 11 цветов справа/снизу -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 lg:gap-7 items-center my-auto flex-1 min-h-0 py-0.5">
+                
+                <!-- Хрустальная ваза на постаменте -->
+                <div class="lg:col-span-5 flex flex-col items-center justify-center min-h-0">
+                    <div class="compact-vase-box relative w-full max-w-[235px] sm:max-w-[310px] lg:max-w-[370px] h-[185px] sm:h-[275px] lg:h-[360px] flex items-center justify-center">
+                        <!-- Золотистое сияние за вазой при нечётном букете -->
+                        <div id="vase-golden-aura"
+                             class="absolute inset-4 rounded-full bg-gradient-to-t from-peach/85 via-amber-100/60 to-transparent blur-2xl opacity-0 transition-opacity duration-700 pointer-events-none"></div>
+
+                        <svg id="garden-vase-svg" viewBox="0 0 400 420" class="w-full h-full overflow-visible drop-shadow-[0_18px_28px_rgba(44,34,36,0.14)]">
+                            <defs>
+                                <linearGradient id="crystalGlass" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/>
+                                    <stop offset="22%" stop-color="#F3E5DC" stop-opacity="0.32"/>
+                                    <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+                                    <stop offset="82%" stop-color="#FFFFFF" stop-opacity="0.74"/>
+                                    <stop offset="100%" stop-color="#C99E57" stop-opacity="0.38"/>
+                                </linearGradient>
+                                <linearGradient id="crystalWater" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#E3F0EC" stop-opacity="0.5"/>
+                                    <stop offset="100%" stop-color="#C5DDD7" stop-opacity="0.76"/>
+                                </linearGradient>
+                                <linearGradient id="dustySilkRibbon" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#D9838C"/>
+                                    <stop offset="50%" stop-color="#C86D77"/>
+                                    <stop offset="100%" stop-color="#9E4A53"/>
+                                </linearGradient>
+                            </defs>
+
+                            <!-- Изящный постамент -->
+                            <ellipse cx="200" cy="408" rx="102" ry="9" fill="rgba(44, 34, 36, 0.14)" />
+                            <path d="M126,398 L274,398 L282,406 Q200,413 118,406 Z" fill="#EFE4DA" stroke="rgba(201,158,87,0.45)" stroke-width="1.2"/>
+
+                            <!-- Задний край горлышка -->
+                            <ellipse cx="200" cy="232" rx="46" ry="8.5" fill="rgba(255,255,255,0.48)" stroke="rgba(201,158,87,0.45)" stroke-width="1.2"/>
+
+                            <!-- Слой живых цветов -->
+                            <g id="vase-flowers-layer"></g>
+
+                            <!-- Вода -->
+                            <path d="M137,288 Q200,296 263,288 L274,366 Q274,392 240,395 L160,395 Q126,392 126,366 Z" fill="url(#crystalWater)" />
+                            <ellipse cx="200" cy="288" rx="63" ry="7.5" fill="rgba(255,255,255,0.6)" />
+
+                            <!-- Хрустальный корпус вазы -->
+                            <path d="M154,232 C154,258 124,292 124,360 C124,390 148,397 200,397 C252,397 276,390 276,360 C276,292 246,258 246,232 Z"
+                                  fill="url(#crystalGlass)" stroke="rgba(255,255,255,0.95)" stroke-width="2.2"/>
+
+                            <!-- Блики хрусталя -->
+                            <path d="M145,274 C136,304 134,344 141,380" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2.8" stroke-linecap="round"/>
+                            <path d="M255,274 C264,304 266,344 259,380" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="1.8" stroke-linecap="round"/>
+
+                            <!-- Передний ободок горлышка -->
+                            <path d="M154,232 A46,8.5 0 0,0 246,232" fill="none" stroke="rgba(255,255,255,0.96)" stroke-width="2.2"/>
+
+                            <!-- Пышный шёлковый бант пыльно-розового цвета -->
+                            <g id="vase-silk-bow" class="silk-bow-group">
+                                <path d="M147,258 Q200,270 253,258 L251,271 Q200,283 149,271 Z" fill="url(#dustySilkRibbon)" />
+                                <path d="M196,269 Q177,310 165,346 L175,342 Q187,310 200,273 Z" fill="url(#dustySilkRibbon)" />
+                                <path d="M204,269 Q223,310 235,346 L225,342 Q213,310 200,273 Z" fill="url(#dustySilkRibbon)" />
+                                <path d="M200,265 C172,239 151,259 171,276 C183,285 196,273 200,265 Z" fill="url(#dustySilkRibbon)" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
+                                <path d="M200,265 C228,239 249,259 229,276 C217,285 204,273 200,265 Z" fill="url(#dustySilkRibbon)" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
+                                <rect x="193" y="259" width="14" height="13" rx="4" fill="#B25660" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <p id="garden-status-note" class="font-serif italic text-xs sm:text-base text-cocoa/75 text-center h-5 sm:h-6 truncate max-w-xs sm:max-w-md">
+                        Нажмите на цветок, чтобы поставить его в вазу
+                    </p>
+                </div>
+
+                <!-- Палитра из 11 уникальных цветов -->
+                <div class="lg:col-span-7 flex flex-col justify-center">
+                    <div class="flex items-center justify-between mb-1.5 px-1">
+                        <span class="text-[9px] sm:text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.2em] text-cocoa/60">
+                            11 цветов • Нечётное число (1, 3, 5, 7, 9, 11)
+                        </span>
+                        <button onclick="clearBouquet()" class="text-[10px] sm:text-[11px] uppercase tracking-wider text-dusty hover:text-cocoa underline underline-offset-4">
+                            Очистить
+                        </button>
+                    </div>
+
+                    <div id="eleven-flowers-grid" class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 gap-1.5 sm:gap-2">
+                        <!-- 11 карточек цветов генерируются через JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Умная кнопка проверки нечётного количества + сохранение букета -->
+            <div class="shrink-0 h-12 sm:h-14 flex items-center justify-center gap-2 sm:gap-3 px-1">
+                <button id="bouquet-action-btn" onclick="handleBouquetSubmit()" disabled
+                    class="inline-flex items-center justify-center gap-2 px-4 sm:px-8 py-2.5 sm:py-3.5 rounded-full font-serif text-sm sm:text-xl transition-all duration-500 border
+                    bg-white/55 text-cocoa/45 border-gold/25 cursor-not-allowed">
+                    <span id="bouquet-btn-label">Выберите нечётное число цветов</span>
+                </button>
+
+                <button id="garden-save-btn" type="button" onclick="downloadBouquetCard(this)" disabled
+                    title="Сохранить букет как открытку PNG"
+                    class="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-full font-serif text-sm sm:text-lg transition-all duration-500 border
+                    bg-white/55 text-cocoa/40 border-gold/25 cursor-not-allowed shrink-0">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+                    </svg>
+                    <span class="hidden sm:inline">Сохранить</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- СТРАНИЦА IV — «ПИСЬМО» + СОХРАНЕНИЕ БУКЕТА В PNG + ОБЪЯТИЕ            -->
+    <!-- ===================================================================== -->
+    <section id="scene-3" class="scene px-3 sm:px-8 pt-13 sm:pt-16 pb-3 sm:pb-6">
+        <div class="w-full max-w-6xl mx-auto h-full max-h-[840px] flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-5 lg:gap-10 items-center justify-between lg:justify-center">
+            
+            <!-- Слева/Сверху: Собранный букет в вазе + кнопка «Сохранить букет» -->
+            <div class="lg:col-span-5 flex flex-row lg:flex-col items-center justify-center gap-3 sm:gap-4 relative shrink-0">
+                <div class="compact-final-vase relative w-[155px] sm:w-[235px] lg:w-[310px] h-[165px] sm:h-[250px] lg:h-[330px] flex items-center justify-center">
+                    <div class="absolute inset-3 rounded-full bg-gradient-to-t from-peach/90 via-amber-100/65 to-transparent blur-2xl pointer-events-none"></div>
+                    <svg id="final-bouquet-display" viewBox="0 0 400 420" class="relative z-10 w-full h-full overflow-visible drop-shadow-[0_20px_35px_rgba(44,34,36,0.16)]">
+                        <!-- Клонируется со Страницы III -->
+                    </svg>
+                </div>
+
+                <div class="flex flex-col items-start lg:items-center gap-1.5">
+                    <span class="font-serif italic text-xs sm:text-base text-gold">
+                        Букет, собранный с нежностью
+                    </span>
+                    <button type="button" onclick="downloadBouquetCard(this)"
+                        class="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full bg-white/85 hover:bg-white text-cocoa border border-gold/50 shadow-sm hover:shadow transition-all duration-300 font-serif text-sm sm:text-base active:scale-95 cursor-pointer">
+                        <svg class="w-4 h-4 text-gold shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+                        </svg>
+                        <span>Сохранить букет</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Справа/Снизу: Лист фактурной хлопковой бумаги с двойной золотой рамкой -->
+            <div class="lg:col-span-7 flex flex-col items-center justify-center flex-1 min-h-0 w-full">
+                <div class="relative w-full max-w-xl rounded-2xl sm:rounded-3xl bg-[#FFFDF9] border border-gold/50 p-4 sm:p-9 shadow-[0_25px_65px_-15px_rgba(44,34,36,0.13)]">
+                    <!-- Внутренняя двойная золотая рамка -->
+                    <div class="absolute inset-2 sm:inset-3.5 border border-gold/30 rounded-xl sm:rounded-2xl pointer-events-none"></div>
+                    <div class="absolute inset-3 sm:inset-4.5 border border-gold/15 rounded-lg sm:rounded-xl pointer-events-none"></div>
+
+                    <div class="relative z-10 space-y-2 sm:space-y-4">
+                        <p class="ink-reveal font-serif italic text-lg sm:text-2xl text-gold">
+                            Родная моя,
+                        </p>
+
+                        <p class="ink-reveal font-serif text-[15px] sm:text-xl md:text-[22px] text-cocoa leading-snug sm:leading-relaxed">
+                            Есть любовь, которая не нуждается в громких словах — она живёт в твоём тихом взгляде, в тёплых ладонях и в том спокойствии, которое наступает рядом с тобой.
+                        </p>
+
+                        <p class="ink-reveal font-serif text-[15px] sm:text-xl md:text-[22px] text-cocoa leading-snug sm:leading-relaxed">
+                            Спасибо тебе за каждый день, наполненный заботой, за веру в меня и за свет, который ты бережно хранишь в нашем доме. Всё лучшее во мне началось с твоей нежности.
+                        </p>
+
+                        <div class="ink-reveal pt-2 sm:pt-3 border-t border-gold/25 flex items-center justify-between">
+                            <span class="text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-cocoa/55">С бесконечной любовью</span>
+                            <span class="font-serif italic text-base sm:text-xl text-dusty font-semibold">С Днём матери</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Тактильная кнопка «Удерживайте, чтобы обнять» с круговым золотым прогресс-баром -->
+                <div class="mt-2.5 sm:mt-6 flex flex-col items-center shrink-0">
+                    <div id="hug-control-box" class="relative w-24 h-24 sm:w-32 sm:h-32 flex items-center justify-center transition-all duration-700">
+                        <svg class="w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 120 120">
+                            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(201, 158, 87, 0.28)" stroke-width="2" />
+                            <circle id="hug-progress-circle" cx="60" cy="60" r="52" fill="none" stroke="#C99E57" stroke-width="3.5"
+                                    stroke-dasharray="326.7" stroke-dashoffset="326.7" stroke-linecap="round" />
+                        </svg>
+
+                        <button id="hug-trigger-btn"
+                            class="absolute w-18 h-18 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-peach via-[#EFD5C8] to-[#E6B8B8] text-cocoa border border-white/95 shadow-[0_12px_30px_rgba(201,158,87,0.35)] hover:scale-105 active:scale-95 transition-transform duration-300 flex flex-col items-center justify-center p-1.5 sm:p-2 cursor-pointer touch-none">
+                            <svg class="w-4 h-4 sm:w-5 sm:h-5 text-dusty mb-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                            </svg>
+                            <span class="font-serif text-[11px] sm:text-sm font-semibold leading-tight text-center">Удерживайте,<br>чтобы обнять</span>
+                        </button>
+                    </div>
+
+                    <!-- Финальные слова после замыкания кольца -->
+                    <div id="final-hug-words" class="text-center opacity-0 translate-y-2 transition-all duration-1000 pointer-events-none -mt-3">
+                        <p class="font-serif italic text-xl sm:text-3xl text-cocoa">
+                            Спасибо за всё, мама. Я рядом.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT: ЛОГИКА ВСЕХ 4 СЦЕН, СОЗВЕЗДИЯ, ПОЛАРОИДОВ, 11 ЦВЕТОВ      -->
+    <!-- ===================================================================== -->
+    <script>
+        /* -------------------------------------------------------------------------
+           1. ДАННЫЕ ДЛЯ СТРАНИЦЫ I: 5 ОГОНЬКОВ-ЗВЁЗД СОЗВЕЗДИЯ (АДАПТИРОВАНЫ ПОД МОБИЛКИ)
+        ------------------------------------------------------------------------- */
+        const constellationNodes = [
+            { x: 20, y: 22, lit: false },
+            { x: 80, y: 21, lit: false },
+            { x: 18, y: 76, lit: false },
+            { x: 82, y: 77, lit: false },
+            { x: 50, y: 16, lit: false }
+        ];
+
+        /* -------------------------------------------------------------------------
+           2. ДАННЫЕ ДЛЯ СТРАНИЦЫ II: 3 ВИНТАЖНЫХ ПОЛАРОИДА С SVG-ИЛЛЮСТРАЦИЯМИ
+        ------------------------------------------------------------------------- */
+        const polaroidMemories = [
+            {
+                id: 'tea',
+                date: 'Мгновение I · Утро',
+                title: 'Утренний чай и ветка жасмина',
+                angle: -4.5,
+                viewed: false,
+                story: 'Твоя забота всегда начиналась с тихих мелочей: тёплой чашки на столе, мягкого голоса по утрам и уверенности, что в этом мире тебя всегда любят и ждут.',
+                illustration: `
+                    <svg viewBox="0 0 200 170" class="w-full h-full">
+                        <rect width="200" height="170" fill="#FAF4EC"/>
+                        <circle cx="148" cy="40" r="26" fill="#F3E5DC" opacity="0.8"/>
+                        <path d="M22,126 C55,95 92,70 142,42" stroke="#6A836B" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <ellipse cx="62" cy="84" rx="11" ry="5" transform="rotate(-32 62 84)" fill="#6A836B" opacity="0.75"/>
+                        <ellipse cx="96" cy="74" rx="11" ry="5" transform="rotate(18 96 74)" fill="#6A836B" opacity="0.75"/>
+                        <g transform="translate(115,56)">
+                            <circle cx="0" cy="-7" r="5" fill="#FFFDF9" stroke="#C99E57" stroke-width="0.9"/>
+                            <circle cx="7" cy="0" r="5" fill="#FFFDF9" stroke="#C99E57" stroke-width="0.9"/>
+                            <circle cx="0" cy="7" r="5" fill="#FFFDF9" stroke="#C99E57" stroke-width="0.9"/>
+                            <circle cx="-7" cy="0" r="5" fill="#FFFDF9" stroke="#C99E57" stroke-width="0.9"/>
+                            <circle cx="0" cy="0" r="2.5" fill="#C99E57"/>
+                        </g>
+                        <ellipse cx="105" cy="138" rx="46" ry="7" fill="#EBD9CC" stroke="#C99E57" stroke-width="1"/>
+                        <path d="M74,104 L136,104 C136,127 123,136 105,136 C87,136 74,127 74,104 Z" fill="#FFFDF9" stroke="#C99E57" stroke-width="1.3"/>
+                        <path d="M136,110 C148,110 148,125 135,125" fill="none" stroke="#C99E57" stroke-width="1.5"/>
+                        <path d="M96,94 Q92,84 98,76 M110,94 Q106,82 112,74" fill="none" stroke="#C86D77" stroke-width="1.1" stroke-linecap="round" opacity="0.65"/>
+                    </svg>
+                `
+            },
+            {
+                id: 'plaid',
+                date: 'Мгновение II · Уют',
+                title: 'Тёплый плед и любимая книга',
+                angle: 2.2,
+                viewed: false,
+                story: 'Вечера рядом с тобой научили меня слышать тишину и находить радость в простых вещах. Твои слова поддержки до сих пор согревают лучше любого пледа.',
+                illustration: `
+                    <svg viewBox="0 0 200 170" class="w-full h-full">
+                        <rect width="200" height="170" fill="#F8EFE7"/>
+                        <rect x="44" y="102" width="112" height="22" rx="9" fill="#F3E5DC" stroke="#C86D77" stroke-width="1.2"/>
+                        <rect x="48" y="122" width="104" height="20" rx="8" fill="#EBD5C8" stroke="#C99E57" stroke-width="1.2"/>
+                        <line x1="62" y1="102" x2="62" y2="142" stroke="#C86D77" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>
+                        <line x1="138" y1="102" x2="138" y2="142" stroke="#C86D77" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>
+                        <path d="M56,96 Q78,88 100,98 Q122,88 144,96 L144,64 Q122,56 100,66 Q78,56 56,64 Z" fill="#FFFDF9" stroke="#C99E57" stroke-width="1.3"/>
+                        <line x1="100" y1="66" x2="100" y2="98" stroke="#C99E57" stroke-width="1.2"/>
+                        <path d="M100,66 C104,50 112,42 118,35" stroke="#6A836B" stroke-width="1.5" fill="none"/>
+                        <circle cx="118" cy="35" r="4" fill="#C86D77" opacity="0.8"/>
+                    </svg>
+                `
+            },
+            {
+                id: 'window',
+                date: 'Мгновение III · Свет',
+                title: 'Солнечный луч в окне',
+                angle: 4.8,
+                viewed: false,
+                story: 'Где бы я ни находился, твой образ — как солнечный луч в окне родного дома: он всегда указывает дорогу туда, где тебя любят безусловно и всем сердцем.',
+                illustration: `
+                    <svg viewBox="0 0 200 170" class="w-full h-full">
+                        <rect width="200" height="170" fill="#FAF5ED"/>
+                        <polygon points="62,26 138,26 172,154 28,154" fill="#F3E5DC" opacity="0.65"/>
+                        <path d="M64,132 L64,62 A36,36 0 0,1 136,62 L136,132 Z" fill="#FFFDF9" stroke="#C99E57" stroke-width="1.5"/>
+                        <line x1="100" y1="26" x2="100" y2="132" stroke="#C99E57" stroke-width="1.2"/>
+                        <line x1="64" y1="78" x2="136" y2="78" stroke="#C99E57" stroke-width="1.2"/>
+                        <rect x="56" y="132" width="88" height="7" rx="3" fill="#E9D6C7"/>
+                        <path d="M92,132 L95,118 L105,118 L108,132 Z" fill="#C86D77" opacity="0.85"/>
+                        <path d="M100,118 Q98,106 100,98" stroke="#6A836B" stroke-width="1.6" fill="none"/>
+                        <circle cx="100" cy="96" r="5" fill="#C99E57"/>
+                    </svg>
+                `
+            }
+        ];
+
+        /* -------------------------------------------------------------------------
+           3. ДАННЫЕ ДЛЯ СТРАНИЦЫ III: 11 УНИКАЛЬНЫХ ЦВЕТОВ САДА
+        ------------------------------------------------------------------------- */
+        const elevenFlowers = [
+            { id: 'peony', name: 'Пион', meaning: 'Нежность', color: '#F0A6B4', accent: '#C86D77', x: 200, y: 116, scale: 1.08, rot: -2, swayDeg: 2.0 },
+            { id: 'rose', name: 'Чайная роза', meaning: 'Любовь', color: '#E2848E', accent: '#A84450', x: 158, y: 136, scale: 1.02, rot: -13, swayDeg: 2.4 },
+            { id: 'ranunculus', name: 'Ранункулюс', meaning: 'Очарование', color: '#F5C196', accent: '#D6834D', x: 242, y: 136, scale: 1.02, rot: 13, swayDeg: 2.3 },
+            { id: 'tulip', name: 'Тюльпан', meaning: 'Тепло', color: '#F6DFD6', accent: '#C86D77', x: 180, y: 92, scale: 0.96, rot: -6, swayDeg: 2.7 },
+            { id: 'lavender', name: 'Лаванда', meaning: 'Спокойствие', color: '#B5A1D6', accent: '#7F68A8', x: 114, y: 162, scale: 0.96, rot: -24, swayDeg: 3.2 },
+            { id: 'eucalyptus', name: 'Эвкалипт', meaning: 'Свежесть', color: '#6A836B', accent: '#4C634D', x: 286, y: 162, scale: 0.98, rot: 24, swayDeg: 3.0 },
+            { id: 'chamomile', name: 'Ромашка', meaning: 'Искренность', color: '#FFFDF8', accent: '#E0AE4B', x: 135, y: 112, scale: 0.94, rot: -18, swayDeg: 2.9 },
+            { id: 'hydrangea', name: 'Гортензия', meaning: 'Благодарность', color: '#B8CEE4', accent: '#7D9EC0', x: 264, y: 114, scale: 1.0, rot: 17, swayDeg: 2.2 },
+            { id: 'magnolia', name: 'Магнолия', meaning: 'Благородство', color: '#FAF0EB', accent: '#D5939D', x: 222, y: 90, scale: 1.0, rot: 7, swayDeg: 2.5 },
+            { id: 'forgetmenot', name: 'Незабудка', meaning: 'Память', color: '#99C2EB', accent: '#5D8EC4', x: 102, y: 192, scale: 0.94, rot: -30, swayDeg: 3.4 },
+            { id: 'freesia', name: 'Фрезия', meaning: 'Доверие', color: '#F9E090', accent: '#C99E57', x: 298, y: 192, scale: 0.94, rot: 30, swayDeg: 3.3 }
+        ];
+
+        let currentScene = 0;
+        let selectedFlowers = new Set();
+        let activeModalPolaroidId = null;
+
+        /* -------------------------------------------------------------------------
+           4. НАВИГАЦИЯ ПО 4 СЦЕНАМ (100dvh)
+        ------------------------------------------------------------------------- */
+        function goToScene(index) {
+            if (index < 0 || index > 3 || index === currentScene) return;
+
+            const scenes = document.querySelectorAll('.scene');
+            scenes.forEach((sc, i) => {
+                sc.classList.remove('active', 'passed');
+                if (i < index) sc.classList.add('passed');
+                if (i === index) sc.classList.add('active');
+            });
+
+            if (index > 0) {
+                document.documentElement.style.setProperty('--dawn', '1');
+                document.body.style.backgroundColor = '#FAF6F0';
+            } else {
+                const litCount = constellationNodes.filter(n => n.lit).length;
+                if (litCount < 5) {
+                    document.documentElement.style.setProperty('--dawn', (litCount / 5).toFixed(2));
+                    document.body.style.backgroundColor = '#17131A';
+                }
+            }
+
+            document.querySelectorAll('[data-star-nav]').forEach((btn, i) => {
+                if (i === index) {
+                    btn.classList.add('active', 'text-gold');
+                    btn.classList.remove('text-gold/45');
+                } else {
+                    btn.classList.remove('active', 'text-gold');
+                    btn.classList.add('text-gold/45');
+                }
+            });
+
+            currentScene = index;
+
+            if (index === 3) {
+                syncBouquetToLetterScene();
+                revealLetterInkLines();
+            }
+        }
+
+        /* -------------------------------------------------------------------------
+           5. СТРАНИЦА I: ИНТЕРАКТИВНЫЙ РАССВЕТ (5 ОГОНЬКОВ-ЗВЁЗД)
+        ------------------------------------------------------------------------- */
+        function initConstellation() {
+            const starsLayer = document.getElementById('constellation-stars-layer');
+            const linesGroup = document.getElementById('constellation-lines');
+
+            const pairs = [[0, 4], [4, 1], [0, 2], [1, 3], [2, 3]];
+            linesGroup.innerHTML = pairs.map(([a, b]) => `
+                <line x1="${constellationNodes[a].x}" y1="${constellationNodes[a].y}"
+                      x2="${constellationNodes[b].x}" y2="${constellationNodes[b].y}" />
+            `).join('');
+
+            starsLayer.innerHTML = constellationNodes.map((node, idx) => `
+                <button onclick="igniteMorningStar(${idx}, event)"
+                        id="constellation-star-${idx}"
+                        style="left: ${node.x}%; top: ${node.y}%; animation-delay: ${idx * 0.5}s;"
+                        aria-label="Зажечь огонёк ${idx + 1}"
+                        class="constellation-star">
+                    <span class="core"></span>
+                </button>
+            `).join('');
+        }
+
+        function igniteMorningStar(idx, event) {
+            const node = constellationNodes[idx];
+            const starEl = document.getElementById(`constellation-star-${idx}`);
+
+            const rect = starEl.getBoundingClientRect();
+            const px = rect.left + rect.width / 2;
+            const py = rect.top + rect.height / 2;
+            spawnGoldenSparks(px, py, node.lit ? 10 : 24);
+
+            if (node.lit) return;
+            node.lit = true;
+            starEl.classList.add('lit');
+
+            const litCount = constellationNodes.filter(n => n.lit).length;
+            const progress = litCount / 5;
+
+            document.documentElement.style.setProperty('--dawn', progress.toFixed(2));
+            document.getElementById('dawn-hint-text').textContent =
+                `Коснитесь огоньков, чтобы разбудить утро • ${litCount} / 5`;
+
+            const titleEl = document.getElementById('scene1-title');
+            const subEl = document.getElementById('scene1-subtitle');
+            if (litCount >= 2 && litCount < 5) {
+                titleEl.style.color = `rgba(250, 246, 240, ${0.35 + progress * 0.5})`;
+                subEl.style.color = `rgba(243, 229, 220, ${0.3 + progress * 0.5})`;
+            }
+
+            if (litCount === 5) {
+                document.body.style.backgroundColor = '#FAF6F0';
+                document.getElementById('morning-sunbeams').style.opacity = '1';
+                document.getElementById('constellation-lines').setAttribute('stroke', 'rgba(201, 158, 87, 0.55)');
+
+                const eyebrow = document.getElementById('scene1-eyebrow');
+                eyebrow.textContent = 'Утро самой нежной любви';
+                eyebrow.classList.remove('opacity-60');
+
+                titleEl.style.color = '';
+                titleEl.classList.remove('text-cream/25');
+                titleEl.classList.add('text-cocoa');
+
+                subEl.style.color = '';
+                subEl.classList.remove('text-cream/20');
+                subEl.classList.add('text-cocoa/80');
+
+                document.getElementById('dawn-hint-bar').style.opacity = '0';
+                document.getElementById('dawn-hint-bar').style.pointerEvents = 'none';
+
+                const ctaWrap = document.getElementById('scene1-cta-wrap');
+                ctaWrap.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+                ctaWrap.classList.add('ready');
+
+                triggerPetalShower(28);
+            }
+        }
+
+        /* -------------------------------------------------------------------------
+           6. СТРАНИЦА II: ВИНТАЖНЫЕ ПОЛАРОИДЫ НА СОЛНЕЧНОМ СТОЛЕ + 3D TILT
+        ------------------------------------------------------------------------- */
+        function renderPolaroidTable() {
+            const table = document.getElementById('polaroid-table');
+            table.innerHTML = polaroidMemories.map(item => `
+                <div onclick="openPolaroidModal('${item.id}')"
+                     onmousemove="applyPolaroidTilt(event, this)"
+                     onmouseleave="resetPolaroidTilt(this, ${item.angle})"
+                     style="transform: rotate(${item.angle}deg);"
+                     class="polaroid-card w-[240px] sm:w-[225px] lg:w-[275px] p-2.5 sm:p-4 pb-3 sm:pb-6 rounded-xl shrink-0">
+                    
+                    <!-- Золотая звёздочка, если карточка просмотрена -->
+                    <div class="absolute -top-2 -right-2 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#FFFDF9] border border-gold/60 shadow-sm flex items-center justify-center transition-all duration-500 ${item.viewed ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}">
+                        <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z"/>
+                        </svg>
+                    </div>
+
+                    <!-- Кадр полароида с ботанической иллюстрацией -->
+                    <div class="compact-polaroid-img w-full h-[98px] sm:h-[175px] lg:h-[210px] rounded-lg overflow-hidden border border-gold/25 mb-2 sm:mb-3.5">
+                        ${item.illustration}
+                    </div>
+
+                    <!-- Подпись с золотым тиснением -->
+                    <div class="text-center px-1">
+                        <span class="block text-[9px] sm:text-[10px] uppercase tracking-[0.2em] text-gold font-medium">
+                            ${item.date}
+                        </span>
+                        <h3 class="font-serif text-[15px] sm:text-xl text-cocoa font-semibold leading-tight">
+                            ${item.title}
+                        </h3>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function applyPolaroidTilt(e, el) {
+            if (window.innerWidth < 640) return;
+            const rect = el.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / rect.width - 0.5;
+            const y = (e.clientY - rect.top) / rect.height - 0.5;
+            el.style.transform = `perspective(900px) rotateY(${x * 16}deg) rotateX(${-y * 16}deg) scale(1.04)`;
+        }
+
+        function resetPolaroidTilt(el, baseAngle) {
+            el.style.transform = `rotate(${baseAngle}deg)`;
+        }
+
+        function openPolaroidModal(id) {
+            const item = polaroidMemories.find(p => p.id === id);
+            if (!item) return;
+
+            activeModalPolaroidId = id;
+            item.viewed = true;
+            renderPolaroidTable();
+            updatePolaroidProgress();
+
+            const front = document.getElementById('modal-polaroid-front');
+            const back = document.getElementById('modal-polaroid-back');
+
+            front.innerHTML = `
+                <div class="w-full h-[245px] sm:h-[300px] rounded-xl overflow-hidden border border-gold/30">
+                    ${item.illustration}
+                </div>
+                <div class="text-center pt-2.5 sm:pt-3">
+                    <span class="block text-[10px] uppercase tracking-[0.25em] text-gold mb-1">${item.date}</span>
+                    <h3 class="font-serif text-xl sm:text-2xl text-cocoa font-semibold">${item.title}</h3>
+                    <span class="block text-[11px] text-cocoa/50 mt-1.5">Нажмите на снимок, чтобы перевернуть</span>
+                </div>
+            `;
+
+            back.innerHTML = `
+                <span class="text-[10px] uppercase tracking-[0.28em] text-gold">${item.date}</span>
+                <div class="my-auto px-1 sm:px-2">
+                    <h4 class="font-serif italic text-xl sm:text-2xl text-dusty mb-3 sm:mb-4">${item.title}</h4>
+                    <p class="font-serif text-lg sm:text-[22px] text-cocoa leading-relaxed">
+                        «${item.story}»
+                    </p>
+                </div>
+                <span class="text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-cocoa/50">Коснитесь фона, чтобы вернуть на стол</span>
+            `;
+
+            const stage = document.getElementById('polaroid-flip-stage');
+            stage.classList.remove('flipped');
+            document.getElementById('polaroid-modal').classList.add('open');
+
+            setTimeout(() => {
+                if (activeModalPolaroidId === id) {
+                    stage.classList.add('flipped');
+                }
+            }, 420);
+        }
+
+        function flipActivePolaroid(e) {
+            e.stopPropagation();
+            document.getElementById('polaroid-flip-stage').classList.toggle('flipped');
+        }
+
+        function closePolaroidModal(e) {
+            if (e && e.target.id !== 'polaroid-modal') return;
+            activeModalPolaroidId = null;
+            document.getElementById('polaroid-modal').classList.remove('open');
+        }
+
+        function updatePolaroidProgress() {
+            const viewedCount = polaroidMemories.filter(p => p.viewed).length;
+            document.getElementById('polaroid-progress-hint').textContent =
+                `Коснитесь снимка, чтобы прочесть историю • Просмотрено: ${viewedCount} / 3`;
+
+            const btn = document.getElementById('to-garden-cta');
+            if (viewedCount === 3) {
+                btn.className = 'group inline-flex items-center gap-2.5 px-7 sm:px-8 py-3 sm:py-3.5 rounded-full font-serif text-base sm:text-xl transition-all duration-700 border bg-cocoa text-cream border-gold/60 shadow-[0_16px_36px_-10px_rgba(44,34,36,0.42)] hover:bg-dusty hover:scale-105 active:scale-95';
+            }
+        }
+
+        /* -------------------------------------------------------------------------
+           7. СТРАНИЦА III: 11 ЦВЕТОВ САДА И СТРОГО НЕЧЁТНОЕ КОЛИЧЕСТВО
+        ------------------------------------------------------------------------- */
+        function renderElevenFlowersPalette() {
+            const grid = document.getElementById('eleven-flowers-grid');
+            grid.innerHTML = elevenFlowers.map(f => {
+                const isSelected = selectedFlowers.has(f.id);
+                return `
+                    <button type="button"
+                            onclick="toggleGardenFlower('${f.id}', event)"
+                            class="group text-left rounded-xl sm:rounded-2xl px-2 py-1.5 sm:p-2.5 border transition-all duration-300 flex items-center gap-1.5 sm:gap-2 active:scale-95
+                            ${isSelected
+                                ? 'bg-cocoa text-cream border-gold shadow-md'
+                                : 'bg-white/75 hover:bg-white text-cocoa border-gold/30 hover:border-gold shadow-sm'}">
+                        <span class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full shrink-0 border border-black/15 transition-transform group-hover:scale-110"
+                              style="background: radial-gradient(circle at 30% 30%, ${f.color}, ${f.accent});"></span>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-serif text-[13px] sm:text-base font-semibold leading-tight truncate">${f.name}</p>
+                            <p class="text-[9px] sm:text-[10px] opacity-70 truncate">${f.meaning}</p>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function buildFlowerSVG(f) {
+            const ctrlX = (200 + f.x) / 2 + (f.x - 200) * 0.22;
+            const ctrlY = (352 + f.y) / 2;
+            const stemPath = `M200,352 Q${ctrlX},${ctrlY} ${f.x},${f.y}`;
+            const lx = (200 + f.x) / 2;
+            const ly = (352 + f.y) / 2 + 12;
+
+            let blossom = '';
+            switch (f.id) {
+                case 'peony':
+                    blossom = `
+                        <circle cx="-13" cy="-8" r="18" fill="${f.color}"/>
+                        <circle cx="13" cy="-8" r="18" fill="${f.color}"/>
+                        <circle cx="-13" cy="9" r="16" fill="${f.color}"/>
+                        <circle cx="13" cy="9" r="16" fill="${f.color}"/>
+                        <circle cx="0" cy="-12" r="17" fill="${f.color}"/>
+                        <circle cx="0" cy="0" r="19" fill="${f.accent}" opacity="0.4"/>
+                        <circle cx="0" cy="0" r="12" fill="${f.color}"/>
+                    `;
+                    break;
+                case 'rose':
+                    blossom = `
+                        <circle cx="0" cy="0" r="23" fill="${f.color}"/>
+                        <path d="M-16,-5 C-16,-19 16,-19 16,-5 C16,10 -12,14 -12,0 C-12,-10 8,-10 8,0 C8,6 -4,6 -4,0"
+                              fill="none" stroke="${f.accent}" stroke-width="2.4" stroke-linecap="round"/>
+                    `;
+                    break;
+                case 'ranunculus':
+                    for (let r = 21; r >= 5; r -= 5) {
+                        blossom += `<circle cx="0" cy="0" r="${r}" fill="${r % 10 === 0 ? f.color : f.accent}" opacity="${r === 21 ? 0.95 : 0.42}" stroke="${f.accent}" stroke-width="0.9"/>`;
+                    }
+                    break;
+                case 'tulip':
+                    blossom = `
+                        <path d="M-16,-14 C-16,12 -8,21 0,21 C8,21 16,12 16,-14 C9,-5 5,-18 0,-21 C-5,-18 -9,-5 -16,-14 Z"
+                              fill="${f.color}" stroke="${f.accent}" stroke-width="1.2"/>
+                        <path d="M-5,-14 C-3,6 0,18 0,20 C0,18 3,6 5,-14" fill="none" stroke="${f.accent}" stroke-width="1.3" opacity="0.6"/>
+                    `;
+                    break;
+                case 'lavender':
+                    blossom = `
+                        <ellipse cx="0" cy="-25" rx="4.5" ry="7" fill="${f.color}"/>
+                        <ellipse cx="-6" cy="-14" rx="5.5" ry="5.5" fill="${f.accent}"/>
+                        <ellipse cx="6" cy="-14" rx="5.5" ry="5.5" fill="${f.color}"/>
+                        <ellipse cx="-7" cy="-2" rx="6" ry="5.5" fill="${f.color}"/>
+                        <ellipse cx="7" cy="-2" rx="6" ry="5.5" fill="${f.accent}"/>
+                        <ellipse cx="-5" cy="9" rx="5.5" ry="5" fill="${f.accent}"/>
+                        <ellipse cx="5" cy="9" rx="5.5" ry="5" fill="${f.color}"/>
+                    `;
+                    break;
+                case 'eucalyptus':
+                    blossom = `
+                        <line x1="0" y1="20" x2="0" y2="-28" stroke="${f.accent}" stroke-width="2.2" stroke-linecap="round"/>
+                        <ellipse cx="-9" cy="9" rx="8" ry="5" transform="rotate(-25 -9 9)" fill="${f.color}"/>
+                        <ellipse cx="9" cy="3" rx="8" ry="5" transform="rotate(25 9 3)" fill="${f.accent}"/>
+                        <ellipse cx="-8" cy="-6" rx="7.5" ry="4.5" transform="rotate(-20 -8 -6)" fill="${f.accent}"/>
+                        <ellipse cx="8" cy="-12" rx="7.5" ry="4.5" transform="rotate(20 8 -12)" fill="${f.color}"/>
+                        <ellipse cx="0" cy="-27" rx="5" ry="4" fill="${f.color}"/>
+                    `;
+                    break;
+                case 'chamomile':
+                    for (let a = 0; a < 360; a += 36) {
+                        blossom += `<ellipse cx="0" cy="-14" rx="3.8" ry="9" transform="rotate(${a})" fill="${f.color}" stroke="#E5DEC9" stroke-width="0.7"/>`;
+                    }
+                    blossom += `<circle cx="0" cy="0" r="6.5" fill="${f.accent}"/>`;
+                    break;
+                case 'hydrangea':
+                    const offsets = [[-11,-9],[11,-9],[-13,5],[13,5],[0,-13],[0,10],[0,0]];
+                    blossom = offsets.map(([ox, oy], i) =>
+                        `<circle cx="${ox}" cy="${oy}" r="9.5" fill="${i % 2 === 0 ? f.color : f.accent}" opacity="0.9" stroke="#FFFDF9" stroke-width="0.8"/>`
+                    ).join('');
+                    break;
+                case 'magnolia':
+                    blossom = `
+                        <ellipse cx="-12" cy="-4" rx="9" ry="18" transform="rotate(-28 -12 -4)" fill="${f.color}" stroke="${f.accent}" stroke-width="1"/>
+                        <ellipse cx="12" cy="-4" rx="9" ry="18" transform="rotate(28 12 -4)" fill="${f.color}" stroke="${f.accent}" stroke-width="1"/>
+                        <ellipse cx="0" cy="-7" rx="8.5" ry="20" fill="#FFFDF9" stroke="${f.accent}" stroke-width="1"/>
+                        <circle cx="0" cy="4" r="3.5" fill="#C99E57"/>
+                    `;
+                    break;
+                case 'forgetmenot':
+                    [[-9,-12],[10,-6],[-6,8],[8,11],[0,-22]].forEach(([fx, fy]) => {
+                        blossom += `
+                            <g transform="translate(${fx},${fy})">
+                                <circle cx="0" cy="0" r="6.5" fill="${f.color}" stroke="${f.accent}" stroke-width="0.7"/>
+                                <circle cx="0" cy="0" r="2.2" fill="#F9E090"/>
+                            </g>
+                        `;
+                    });
+                    break;
+                case 'freesia':
+                    [[-7,-16],[7,-6],[-6,4],[6,13]].forEach(([fx, fy], i) => {
+                        blossom += `
+                            <g transform="translate(${fx},${fy}) rotate(${i % 2 === 0 ? -25 : 25})">
+                                <path d="M-7,-7 Q0,6 7,-7 Q4,9 0,11 Q-4,9 -7,-7 Z" fill="${f.color}" stroke="${f.accent}" stroke-width="0.9"/>
+                            </g>
+                        `;
+                    });
+                    break;
+            }
+
+            return `
+                <g id="vase-flower-${f.id}" onclick="toggleGardenFlower('${f.id}', event)"
+                   class="vase-flower-enter cursor-pointer">
+                    <g class="vase-flower-sway" style="--sway-deg:${f.swayDeg}deg; --sway-time:${4.4 + Math.random() * 1.3}s; --sway-delay:${Math.random() * 1.2}s;">
+                        <path d="${stemPath}" fill="none" stroke="#6A836B" stroke-width="3.6" stroke-linecap="round"/>
+                        <path d="M${lx},${ly} Q${lx - 18},${ly - 10} ${lx - 22},${ly + 4} Q${lx - 10},${ly + 6} ${lx},${ly}" fill="#6A836B" opacity="0.88"/>
+                        <g transform="translate(${f.x}, ${f.y}) scale(${f.scale}) rotate(${f.rot})">
+                            ${blossom}
+                        </g>
+                    </g>
+                </g>
+            `;
+        }
+
+        function toggleGardenFlower(id, event) {
+            if (event) event.stopPropagation();
+            const flower = elevenFlowers.find(f => f.id === id);
+            if (!flower) return;
+
+            const layer = document.getElementById('vase-flowers-layer');
+
+            if (selectedFlowers.has(id)) {
+                selectedFlowers.delete(id);
+                const el = document.getElementById(`vase-flower-${id}`);
+                if (el) el.remove();
+                document.getElementById('garden-status-note').textContent = `${flower.name} убран(а) из вазы`;
+            } else {
+                selectedFlowers.add(id);
+                layer.insertAdjacentHTML('beforeend', buildFlowerSVG(flower));
+                document.getElementById('garden-status-note').textContent =
+                    `${flower.name} — символ того, что значит «${flower.meaning.toLowerCase()}»`;
+
+                const vaseRect = document.getElementById('garden-vase-svg').getBoundingClientRect();
+                const px = event && event.clientX ? event.clientX : vaseRect.left + vaseRect.width / 2;
+                const py = event && event.clientY ? event.clientY : vaseRect.top + vaseRect.height * 0.35;
+                spawnGoldenSparks(px, py, 16);
+            }
+
+            updateBouquetOddRuleUI();
+        }
+
+        function clearBouquet() {
+            selectedFlowers.clear();
+            document.getElementById('vase-flowers-layer').innerHTML = '';
+            document.getElementById('vase-silk-bow').classList.remove('tied');
+            document.getElementById('garden-status-note').textContent = 'Нажмите на цветок, чтобы поставить его в вазу';
+            updateBouquetOddRuleUI();
+        }
+
+        function getRussianFlowersWord(n) {
+            if (n === 1) return 'цветок';
+            if (n >= 2 && n <= 4) return 'цветка';
+            return 'цветов';
+        }
+
+        function updateBouquetOddRuleUI() {
+            const count = selectedFlowers.size;
+            const isOdd = count > 0 && count % 2 === 1;
+
+            document.getElementById('bouquet-live-counter').textContent =
+                `В букете: ${count} ${getRussianFlowersWord(count)}`;
+
+            renderElevenFlowersPalette();
+
+            const btn = document.getElementById('bouquet-action-btn');
+            const label = document.getElementById('bouquet-btn-label');
+            const aura = document.getElementById('vase-golden-aura');
+            const saveBtn = document.getElementById('garden-save-btn');
+
+            if (count === 0) {
+                btn.disabled = true;
+                saveBtn.disabled = true;
+                aura.style.opacity = '0';
+                label.textContent = 'Выберите нечётное число цветов';
+                btn.className = 'inline-flex items-center justify-center gap-2 px-4 sm:px-8 py-2.5 sm:py-3.5 rounded-full font-serif text-sm sm:text-xl transition-all duration-500 border bg-white/55 text-cocoa/45 border-gold/25 cursor-not-allowed';
+                saveBtn.className = 'inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-full font-serif text-sm sm:text-lg transition-all duration-500 border bg-white/55 text-cocoa/40 border-gold/25 cursor-not-allowed shrink-0';
+            } else if (!isOdd) {
+                btn.disabled = true;
+                saveBtn.disabled = true;
+                aura.style.opacity = '0';
+                label.textContent = `Чётное (${count}) — добавьте или уберите 1`;
+                btn.className = 'inline-flex items-center justify-center gap-2 px-4 sm:px-7 py-2.5 sm:py-3.5 rounded-full font-serif text-xs sm:text-lg transition-all duration-500 border bg-peach/80 text-dusty border-dusty/40 cursor-not-allowed';
+                saveBtn.className = 'inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-full font-serif text-sm sm:text-lg transition-all duration-500 border bg-white/55 text-cocoa/40 border-gold/25 cursor-not-allowed shrink-0';
+            } else {
+                btn.disabled = false;
+                saveBtn.disabled = false;
+                aura.style.opacity = '1';
+                label.textContent = 'Перевязать лентой и подарить →';
+                btn.className = 'inline-flex items-center justify-center gap-2 px-5 sm:px-9 py-2.5 sm:py-3.5 rounded-full font-serif text-sm sm:text-xl transition-all duration-500 border bg-gradient-to-r from-[#D4A75E] via-gold to-[#BA8B43] text-cocoa font-semibold border-white/60 shadow-[0_14px_34px_-8px_rgba(201,158,87,0.65)] hover:scale-105 active:scale-95 cursor-pointer';
+                saveBtn.className = 'inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-full font-serif text-sm sm:text-lg transition-all duration-500 border bg-white/85 hover:bg-white text-cocoa border-gold/50 shadow-sm hover:scale-105 active:scale-95 cursor-pointer shrink-0';
+            }
+        }
+
+        function handleBouquetSubmit() {
+            const count = selectedFlowers.size;
+            if (count === 0 || count % 2 === 0) return;
+
+            document.getElementById('vase-silk-bow').classList.add('tied');
+            triggerPetalShower(32);
+
+            setTimeout(() => {
+                goToScene(3);
+            }, 1150);
+        }
+
+        /* -------------------------------------------------------------------------
+           8. СОХРАНЕНИЕ СОБРАННОГО БУКЕТА В ВИДЕ ОТКРЫТКИ PNG (КАК С БАНТОМ)
+        ------------------------------------------------------------------------- */
+        function downloadBouquetCard(triggerBtn) {
+            if (selectedFlowers.size === 0 || selectedFlowers.size % 2 === 0) {
+                clearBouquet();
+                ['peony', 'rose', 'eucalyptus'].forEach(id => toggleGardenFlower(id));
+            }
+
+            // Временно завязываем бант для снимка, если он ещё не был завязан
+            const bowEl = document.getElementById('vase-silk-bow');
+            const wasTied = bowEl.classList.contains('tied');
+            bowEl.classList.add('tied');
+
+            const vaseSvgEl = document.getElementById('garden-vase-svg');
+            const cloneSvg = vaseSvgEl.cloneNode(true);
+            cloneSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            cloneSvg.setAttribute('width', '640');
+            cloneSvg.setAttribute('height', '672');
+
+            // Делаем бант видимым внутри клонированного SVG
+            const clonedBow = cloneSvg.querySelector('#vase-silk-bow');
+            if (clonedBow) {
+                clonedBow.setAttribute('style', 'opacity:1; transform:scale(1);');
+            }
+
+            const svgData = new XMLSerializer().serializeToString(cloneSvg);
+            const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+
+            const img = new Image();
+            img.onload = function () {
+                const exportCanvas = document.createElement('canvas');
+                const w = 1080;
+                const h = 1350;
+                exportCanvas.width = w;
+                exportCanvas.height = h;
+                const c = exportCanvas.getContext('2d');
+
+                // Тёплый персиково-кремовый фон открытки
+                const bgGrad = c.createLinearGradient(0, 0, w, h);
+                bgGrad.addColorStop(0, '#FAF6F0');
+                bgGrad.addColorStop(0.55, '#F6ECE4');
+                bgGrad.addColorStop(1, '#F3E5DC');
+                c.fillStyle = bgGrad;
+                c.fillRect(0, 0, w, h);
+
+                // Двойная золотая рамка
+                c.strokeStyle = 'rgba(201, 158, 87, 0.55)';
+                c.lineWidth = 3;
+                c.strokeRect(48, 48, w - 96, h - 96);
+                c.strokeStyle = 'rgba(201, 158, 87, 0.25)';
+                c.lineWidth = 1.5;
+                c.strokeRect(66, 66, w - 132, h - 132);
+
+                // Заголовок открытки
+                c.fillStyle = '#C99E57';
+                c.font = '600 24px Georgia, serif';
+                c.textAlign = 'center';
+                c.fillText('БУКЕТ С НЕЖНОСТЬЮ', w / 2, 138);
+
+                c.fillStyle = '#2C2224';
+                c.font = 'italic 64px Georgia, serif';
+                c.fillText('С Днём Матери', w / 2, 212);
+
+                // Рисуем собранный букет по центру
+                c.drawImage(img, (w - 640) / 2, 250, 640, 672);
+
+                // Перечень выбранных цветов внизу
+                const names = Array.from(selectedFlowers)
+                    .map(id => elevenFlowers.find(f => f.id === id)?.name)
+                    .filter(Boolean)
+                    .join(' • ');
+
+                c.fillStyle = '#63534D';
+                c.font = 'italic 30px Georgia, serif';
+                const maxLineWidth = w - 180;
+                const words = names.split(' • ');
+                let line1 = '';
+                let line2 = '';
+                words.forEach(word => {
+                    const test = line1 ? `${line1} • ${word}` : word;
+                    if (c.measureText(test).width <= maxLineWidth && !line2) {
+                        line1 = test;
+                    } else {
+                        line2 = line2 ? `${line2} • ${word}` : word;
+                    }
+                });
+
+                c.fillText(line1, w / 2, 1020);
+                if (line2) {
+                    c.fillText(line2, w / 2, 1064);
+                }
+
+                c.fillStyle = '#C86D77';
+                c.font = 'italic 34px Georgia, serif';
+                c.fillText('Спасибо за всё, мама', w / 2, 1185);
+
+                URL.revokeObjectURL(url);
+                if (!wasTied) bowEl.classList.remove('tied');
+
+                // Скачивание PNG-файла
+                exportCanvas.toBlob(blob => {
+                    const dlUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = dlUrl;
+                    a.download = 'buket-dlya-mamy.png';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+                }, 'image/png');
+
+                // Визуальный отклик на кнопке
+                if (triggerBtn) {
+                    const rect = triggerBtn.getBoundingClientRect();
+                    spawnGoldenSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, 20);
+                    const spanEl = triggerBtn.querySelector('span');
+                    if (spanEl) {
+                        const prev = spanEl.textContent;
+                        spanEl.textContent = 'Сохранено!';
+                        setTimeout(() => { spanEl.textContent = prev; }, 2200);
+                    }
+                }
+            };
+            img.src = url;
+        }
+
+        /* -------------------------------------------------------------------------
+           9. СТРАНИЦА IV: ПЕРЕНОС БУКЕТА, ПРОЯВЛЕНИЕ ПИСЬМА И ОБЪЯТИЕ (2 СЕК)
+        ------------------------------------------------------------------------- */
+        function syncBouquetToLetterScene() {
+            if (selectedFlowers.size === 0 || selectedFlowers.size % 2 === 0) {
+                clearBouquet();
+                ['peony', 'rose', 'eucalyptus'].forEach(id => toggleGardenFlower(id));
+                document.getElementById('vase-silk-bow').classList.add('tied');
+            }
+            const sourceSVG = document.getElementById('garden-vase-svg');
+            const targetSVG = document.getElementById('final-bouquet-display');
+            targetSVG.innerHTML = sourceSVG.innerHTML;
+        }
+
+        function revealLetterInkLines() {
+            const lines = document.querySelectorAll('#scene-3 .ink-reveal');
+            lines.forEach((line, idx) => {
+                line.classList.remove('visible');
+                setTimeout(() => {
+                    line.classList.add('visible');
+                }, 320 + idx * 420);
+            });
+        }
+
+        // Тактильная кнопка «Удерживайте, чтобы обнять» (2 секунды = 2000 мс)
+        const hugBtn = document.getElementById('hug-trigger-btn');
+        const hugCircle = document.getElementById('hug-progress-circle');
+        const embraceWash = document.getElementById('embrace-amber-wash');
+        const hugBox = document.getElementById('hug-control-box');
+        const finalHugWords = document.getElementById('final-hug-words');
+        const circleLength = 326.7;
+
+        let hugStart = null;
+        let hugRatio = 0;
+        let isHoldingHug = false;
+        let hugDone = false;
+
+        function stepHugHold(now) {
+            if (isHoldingHug && !hugDone) {
+                if (!hugStart) hugStart = now;
+                hugRatio = Math.min(1, (now - hugStart) / 2000);
+
+                hugCircle.style.strokeDashoffset = circleLength * (1 - hugRatio);
+                embraceWash.style.opacity = (hugRatio * 0.86).toFixed(2);
+
+                if (Math.random() < 0.42) {
+                    const rect = hugBtn.getBoundingClientRect();
+                    spawnGoldenSparks(
+                        rect.left + rect.width / 2 + (Math.random() - 0.5) * 56,
+                        rect.top + rect.height / 2 + (Math.random() - 0.5) * 56,
+                        2
+                    );
+                }
+
+                if (hugRatio >= 1) {
+                    hugDone = true;
+                    embraceWash.style.opacity = '0.68';
+                    hugBox.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+                    finalHugWords.classList.remove('opacity-0', 'translate-y-2');
+                    triggerPetalShower(40);
+                    return;
+                }
+                requestAnimationFrame(stepHugHold);
+            } else if (!isHoldingHug && !hugDone && hugRatio > 0) {
+                hugRatio = Math.max(0, hugRatio - 0.035);
+                hugCircle.style.strokeDashoffset = circleLength * (1 - hugRatio);
+                embraceWash.style.opacity = (hugRatio * 0.86).toFixed(2);
+                if (hugRatio > 0) {
+                    requestAnimationFrame(stepHugHold);
+                }
+            }
+        }
+
+        hugBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (hugDone) return;
+            isHoldingHug = true;
+            hugStart = performance.now() - hugRatio * 2000;
+            requestAnimationFrame(stepHugHold);
+        });
+
+        window.addEventListener('pointerup', () => { isHoldingHug = false; });
+        window.addEventListener('pointercancel', () => { isHoldingHug = false; });
+
+        /* -------------------------------------------------------------------------
+           10. ОБЩИЙ ЖИВОЙ CANVAS-ФОН (ЧАСТИЦЫ СВЕТА, ЛЕПЕСТКИ, ФИЗИКА КУРСОРА)
+        ------------------------------------------------------------------------- */
+        const canvas = document.getElementById('ambient-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let petals = [];
+        let lightMotes = [];
+        let sparks = [];
+        let pointer = { x: -999, y: -999 };
+
+        function resizeCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        window.addEventListener('pointermove', (e) => {
+            pointer.x = e.clientX;
+            pointer.y = e.clientY;
+            document.documentElement.style.setProperty('--mx', `${(e.clientX / width) * 100}%`);
+            document.documentElement.style.setProperty('--my', `${(e.clientY / height) * 100}%`);
+        }, { passive: true });
+
+        class FloatingPetal {
+            constructor(fromTop = false) {
+                this.reset(fromTop);
+            }
+            reset(fromTop = false) {
+                this.x = Math.random() * width;
+                this.y = fromTop ? -25 - Math.random() * 90 : Math.random() * height;
+                this.size = Math.random() * 6.5 + 4.5;
+                this.vx = (Math.random() - 0.5) * 0.55;
+                this.vy = Math.random() * 0.65 + 0.3;
+                this.rot = Math.random() * Math.PI * 2;
+                this.vRot = (Math.random() - 0.5) * 0.025;
+                this.phase = Math.random() * Math.PI * 2;
+                const colors = [
+                    'rgba(243, 229, 220, 0.72)',
+                    'rgba(200, 109, 119, 0.36)',
+                    'rgba(201, 158, 87, 0.32)',
+                    'rgba(255, 253, 249, 0.75)'
+                ];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+            update(t) {
+                this.vx += Math.sin(t * 0.001 + this.phase) * 0.01;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.rot += this.vRot;
+
+                const dx = this.x - pointer.x;
+                const dy = this.y - pointer.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 130 && dist > 1) {
+                    const force = (130 - dist) / 130;
+                    this.vx += (dx / dist) * force * 0.16;
+                    this.vy += (dy / dist) * force * 0.12;
+                }
+
+                this.vx *= 0.98;
+                this.vy = Math.min(2.4, Math.max(0.28, this.vy * 0.99 + 0.006));
+
+                if (this.y > height + 25 || this.x < -40 || this.x > width + 40) {
+                    this.reset(true);
+                }
+            }
+            draw(dawnFactor) {
+                if (dawnFactor <= 0.05) return;
+                ctx.save();
+                ctx.globalAlpha = dawnFactor;
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rot);
+                ctx.beginPath();
+                ctx.moveTo(0, -this.size);
+                ctx.bezierCurveTo(this.size * 0.85, -this.size * 0.35, this.size * 0.85, this.size * 0.45, 0, this.size);
+                ctx.bezierCurveTo(-this.size * 0.85, this.size * 0.45, -this.size * 0.85, -this.size * 0.35, 0, -this.size);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class GoldenSpark {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 2.6 + 0.7;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed - 0.6;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.016 + 0.01;
+                this.r = Math.random() * 2.5 + 1.2;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy -= 0.018;
+                this.vx *= 0.97;
+                this.alpha -= this.decay;
+            }
+            draw() {
+                if (this.alpha <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+                ctx.fillStyle = '#C99E57';
+                ctx.shadowColor = '#FFE299';
+                ctx.shadowBlur = 9;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function spawnGoldenSparks(x, y, count = 16) {
+            for (let i = 0; i < count; i++) {
+                sparks.push(new GoldenSpark(x, y));
+            }
+        }
+
+        function triggerPetalShower(count = 32) {
+            for (let i = 0; i < count; i++) {
+                const p = new FloatingPetal(true);
+                p.vy = Math.random() * 1.5 + 0.85;
+                petals.push(p);
+            }
+            setTimeout(() => {
+                const base = width < 640 ? 22 : 38;
+                if (petals.length > base) petals.splice(base);
+            }, 6500);
+        }
+
+        function animateAmbientCanvas(time) {
+            ctx.clearRect(0, 0, width, height);
+            const dawnFactor = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dawn')) || 0;
+
+            lightMotes.forEach(m => {
+                m.x += m.vx;
+                m.y += m.vy;
+                if (m.y < -10) m.y = height + 10;
+                if (m.x < -10) m.x = width + 10;
+                if (m.x > width + 10) m.x = -10;
+
+                const twinkle = 0.25 + Math.sin(time * 0.002 + m.phase) * 0.2;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(201, 158, 87, ${Math.max(0.08, twinkle)})`;
+                ctx.fill();
+                ctx.restore();
+            });
+
+            for (let i = 0; i < petals.length; i++) {
+                petals[i].update(time);
+                petals[i].draw(dawnFactor);
+            }
+
+            for (let i = sparks.length - 1; i >= 0; i--) {
+                sparks[i].update();
+                sparks[i].draw();
+                if (sparks[i].alpha <= 0) sparks.splice(i, 1);
+            }
+
+            requestAnimationFrame(animateAmbientCanvas);
+        }
+
+        /* -------------------------------------------------------------------------
+           11. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+        ------------------------------------------------------------------------- */
+        window.onload = function () {
+            initConstellation();
+            renderPolaroidTable();
+            renderElevenFlowersPalette();
+
+            const moteCount = width < 640 ? 24 : 42;
+            lightMotes = Array.from({ length: moteCount }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 2.2 + 0.8,
+                vx: (Math.random() - 0.5) * 0.22,
+                vy: -Math.random() * 0.25 - 0.06,
+                phase: Math.random() * Math.PI * 2
+            }));
+
+            const petalCount = width < 640 ? 22 : 38;
+            petals = Array.from({ length: petalCount }, () => new FloatingPetal(false));
+
+            requestAnimationFrame(animateAmbientCanvas);
+        };
+    </script>
+</body>
+</html>
